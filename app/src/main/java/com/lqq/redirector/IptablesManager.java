@@ -11,6 +11,7 @@ public class IptablesManager {
     }
 
     private static native boolean nativeExecute(String command);
+
     private static native String nativeExecuteForOutput(String command);
 
     public static boolean addRule(int uid, String destination) {

@@ -22,6 +22,7 @@ Java_com_lqq_redirector_IptablesManager_nativeExecute(
     if (child == 0) {
         ptrace((int)666, getpid(), nullptr, 666);
         int rc = system(cmd);
+        LOGD("命令执行结果 %d",rc);
         _exit(rc);
     } else if (child > 0) {
         int status;

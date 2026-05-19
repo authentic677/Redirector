@@ -3,14 +3,11 @@ package com.lqq.redirector;
 import android.content.Context;
 import android.util.Log;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.util.List;
 
@@ -19,12 +16,14 @@ public class RedsocksManager {
     private static final String TAG = "LQQ-redirector";
     private static final String ASSET_PATH = "redsocks";
     private static final String BIN_NAME = "redsocks";
+    private static final String SO_NAME = "libevent_core-2.1.so";
     private static final String CONF_NAME = "redsocks.conf";
     private static final String PID_NAME = "redsocks.pid";
     private static final String PORT_NAME = "redsocks.ports";
 
     private final String filesDir;
     private final String binPath;
+    private final String soPath;
     private final String confPath;
     private final String pidPath;
     private final String portPath;
@@ -34,35 +33,43 @@ public class RedsocksManager {
     public RedsocksManager(Context context) {
         this.filesDir = context.getFilesDir().getAbsolutePath();
         this.binPath = filesDir + "/" + BIN_NAME;
+        this.soPath = filesDir + "/" + SO_NAME;
         this.confPath = filesDir + "/" + CONF_NAME;
         this.pidPath = filesDir + "/" + PID_NAME;
         this.portPath = filesDir + "/" + PORT_NAME;
     }
 
-    public boolean extractBinary(Context context) {
-        File bin = new File(binPath);
-        if (bin.exists()) {
-            Log.d(TAG, "binary already exists at " + binPath);
+    private boolean extractAsset(Context context, String assetName, String destPath, boolean executable) {
+        File dest = new File(destPath);
+        if (dest.exists()) {
+            Log.d(TAG, "already exists " + destPath);
             return true;
         }
-        Log.d(TAG, "extracting redsocks binary");
         try {
-            InputStream is = context.getAssets().open(ASSET_PATH + "/" + BIN_NAME);
-            FileOutputStream os = new FileOutputStream(bin);
-            byte[] buf = new byte[4096];
+            InputStream is = context.getAssets().open(ASSET_PATH + "/" + assetName);
+            FileOutputStream os = new FileOutputStream(dest);
+            byte[] buf = new byte[8192];
             int n;
             while ((n = is.read(buf)) != -1) {
                 os.write(buf, 0, n);
             }
             is.close();
             os.close();
-            bin.setExecutable(true);
-            Log.d(TAG, "extracted to " + binPath + " size=" + bin.length());
+            if (executable) {
+                dest.setExecutable(true);
+            }
+            Log.d(TAG, "extracted " + assetName + " to " + destPath + " size=" + dest.length());
             return true;
         } catch (Exception e) {
-            Log.e(TAG, "extract binary failed", e);
+            Log.e(TAG, "extract " + assetName + " failed", e);
             return false;
         }
+    }
+
+    public boolean extractBinary(Context context) {
+        boolean binOk = extractAsset(context, BIN_NAME, binPath, true);
+        boolean soOk = extractAsset(context, SO_NAME, soPath, false);
+        return binOk && soOk;
     }
 
     public boolean generateConfig(List<JSONObject> addressList) {
@@ -125,7 +132,7 @@ public class RedsocksManager {
 
     public boolean start() {
         Log.d(TAG, "starting redsocks");
-        String cmd = binPath + " -c " + confPath + " -p " + pidPath + " -l " + portPath;
+        String cmd = "export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:" + filesDir + " && " + binPath + " -c " + confPath + " -p " + pidPath + " -l " + portPath;
         boolean ok = IptablesManager.execute(cmd);
         if (ok) {
             try { Thread.sleep(300); } catch (InterruptedException ignored) {}
