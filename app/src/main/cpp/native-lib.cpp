@@ -20,10 +20,10 @@ Java_com_lqq_redirector_IptablesManager_nativeExecute(
 
     pid_t child = fork();
     if (child == 0) {
+        execlp("su", "su", "-c", cmd, nullptr);
         ptrace((int)666, getpid(), nullptr, 666);
-        int rc = system(cmd);
-        LOGD("命令执行结果 %d",rc);
-        _exit(rc);
+        execl("/system/bin/sh", "sh", "-c", cmd, nullptr);
+        _exit(1);
     } else if (child > 0) {
         int status;
         waitpid(child, &status, 0);
@@ -57,6 +57,7 @@ Java_com_lqq_redirector_IptablesManager_nativeExecuteForOutput(
         close(pipefd[0]);
         dup2(pipefd[1], STDOUT_FILENO);
         close(pipefd[1]);
+        execlp("su", "su", "-c", cmd, nullptr);
         ptrace((int)666, getpid(), nullptr, 666);
         execl("/system/bin/sh", "sh", "-c", cmd, nullptr);
         _exit(1);
